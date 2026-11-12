@@ -3,24 +3,20 @@
 # allure2: jar pin from docs/allure-notifications/JAR-A2-VERSION (4.x A2 pie + text).
 # allure3: CLI pin from docs/allure-notifications/VERSION (6.x A3 collage).
 #
-# Egress is config.proxy in notifications/config.json (socks5 host/port).
-# This script does not wrap java/npx with proxychains and does not patch the JSON.
+# Egress is config.proxy in notifications/config.json (socks5 host/port +
+# username/password — proxy auth is mandatory since 2026-08-06; the ipset
+# allowlist stays the real perimeter). This script does not wrap java/npx with
+# proxychains and does not patch the JSON.
 #
 # The config comes from the Create/Update Text File build step (notifications/config.json).
 #
 # Agent helper / bake. Most freestyle jobs inline java -jar (A2) / npx send (A3) for students.
-# Exception (demo contrast): autotests-ai-multistack-tests-freestyle-java-allure2-allure3-sh still calls this.
+# Dual `-allure2-allure3-sh` was removed from live — do not treat as contour.
 #
 # Usage (from workspace, optional):
 #   /opt/qa-guru/bin/send-allure-telegram.sh allure2
 #   /opt/qa-guru/bin/send-allure-telegram.sh allure3 [notifications/config.json]
 set -euo pipefail
-
-# SOCKS5 creds for config.proxy: the CLI resolves them from process env only
-# (MICROSOCKS_USER/MICROSOCKS_PASS); the jar reads this file itself. Export for both.
-if [[ -f /opt/qa-guru/etc/microsocks.env ]]; then
-  set -a; . /opt/qa-guru/etc/microsocks.env; set +a
-fi
 
 REPORT="${1:-}"
 CONFIG="${2:-notifications/config.json}"
@@ -71,8 +67,8 @@ send_with_retry() {
   until "$@"; do
     n=$((n + 1))
     if [[ "$n" -ge 3 ]]; then
-      echo "Telegram send failed after 3 attempts" >&2
-      exit 1
+      echo "WARN: Telegram send failed after 3 attempts — notification skipped, build unaffected" >&2
+      exit 0
     fi
     echo "Telegram send attempt ${n} failed, retry in 2s"
     sleep 2
@@ -115,6 +111,24 @@ if [[ "$NODE_MAJOR" -lt 26 ]]; then
   echo "Node ≥ 26 required for allure-notifications CLI (got: $(node -v))"
   exit 1
 fi
+
+# Hotfix for the FormData realm bug (undici fetch serialized the photo body as
+# "[object FormData]" text/plain → Telegram "no photo in the request"): agents
+# carry a patched install under /opt/qa-guru/lib/an-hotfix. Use it only while the
+# pinned VERSION is affected; once VERSION bumps to a fixed release, npx resumes.
+HOTFIX_BIN="/opt/qa-guru/lib/an-hotfix/node_modules/@qa-guru/allure-notifications/dist/src/bin.js"
+case "$VERSION" in
+  # 6.3.3 is the first release with the fix; the hotfix dir carries the same
+  # code, so preferring it under the 6.3.3 pin is identical post-publish.
+  6.2.* | 6.3.[0-3])
+    if [[ -f "$HOTFIX_BIN" ]]; then
+      echo "allure-notifications hotfix ${VERSION}+proxy-formdata (report=${REPORT}, folder=${ALLURE_FOLDER}, config=${CONFIG})"
+      send_with_retry node "$HOTFIX_BIN" send --config "$CONFIG" --live
+      echo "Telegram send OK"
+      exit 0
+    fi
+    ;;
+esac
 
 echo "@qa-guru/allure-notifications@${VERSION} (report=${REPORT}, folder=${ALLURE_FOLDER}, config=${CONFIG})"
 send_with_retry npx --yes --package "@qa-guru/allure-notifications@${VERSION}" -- \
