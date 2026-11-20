@@ -716,6 +716,7 @@ import com.michelin.cio.hudson.plugins.rolestrategy.PermissionEntry
 import com.michelin.cio.hudson.plugins.rolestrategy.RoleBasedAuthorizationStrategy
 import com.michelin.cio.hudson.plugins.rolestrategy.Role
 import com.synopsys.arc.jenkins.plugins.rolestrategy.RoleType
+import com.cloudbees.plugins.credentials.CredentialsProvider
 
 def j = Jenkins.get()
 def clientSecret = new File("/var/jenkins_home/.p4_oidc_client_secret").text.trim()
@@ -800,6 +801,12 @@ studentWork.add(Item.CONFIGURE)
 studentWork.add(Item.CREATE)
 studentWork.add(Item.DELETE)
 studentWork.add(Item.WORKSPACE)
+// Folder-scope credential stores (/job/<folder>/credentials/). No MANAGE_DOMAINS:
+// students add to the folder's default domain; global store stays admin-only.
+studentWork.add(CredentialsProvider.VIEW)
+studentWork.add(CredentialsProvider.CREATE)
+studentWork.add(CredentialsProvider.UPDATE)
+studentWork.add(CredentialsProvider.DELETE)
 Role studentWorkRole = new Role("student-work", Pattern.compile("{STUDENT_PATTERN}"), studentWork, "students: not etalon")
 
 def itemMap = rbas.getRoleMap(RoleType.Project)
