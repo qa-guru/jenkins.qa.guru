@@ -15,12 +15,16 @@ if [[ ! -f "${ENV_FILE}" ]]; then
 fi
 
 echo "=== sync compose + agent Dockerfiles → ${CONFIG_DIR} ==="
-install -d "${CONFIG_DIR}/java-jdk21-agent" "${CONFIG_DIR}/java-jdk17-agent" "${CONFIG_DIR}/python-python314-agent" "${CONFIG_DIR}/js-node24-agent" "${CONFIG_DIR}/bin"
+install -d "${CONFIG_DIR}/java-jdk21-agent" "${CONFIG_DIR}/java-jdk17-agent" "${CONFIG_DIR}/python-python314-agent" "${CONFIG_DIR}/js-node24-agent" "${CONFIG_DIR}/java-jdk21-chrome-agent" "${CONFIG_DIR}/python-python314-chrome-agent" "${CONFIG_DIR}/js-node24-chrome-agent" "${CONFIG_DIR}/bin"
 install -m 644 "${SCRIPT_DIR}/docker-compose.yml" "${CONFIG_DIR}/docker-compose.yml"
 install -m 644 "${SCRIPT_DIR}/java-jdk21-agent/Dockerfile" "${CONFIG_DIR}/java-jdk21-agent/Dockerfile"
 install -m 644 "${SCRIPT_DIR}/java-jdk17-agent/Dockerfile" "${CONFIG_DIR}/java-jdk17-agent/Dockerfile"
 install -m 644 "${SCRIPT_DIR}/python-python314-agent/Dockerfile" "${CONFIG_DIR}/python-python314-agent/Dockerfile"
 install -m 644 "${SCRIPT_DIR}/js-node24-agent/Dockerfile" "${CONFIG_DIR}/js-node24-agent/Dockerfile"
+install -m 644 "${SCRIPT_DIR}/java-jdk21-chrome-agent/Dockerfile" "${CONFIG_DIR}/java-jdk21-chrome-agent/Dockerfile"
+install -m 644 "${SCRIPT_DIR}/python-python314-chrome-agent/Dockerfile" "${CONFIG_DIR}/python-python314-chrome-agent/Dockerfile"
+install -m 644 "${SCRIPT_DIR}/js-node24-chrome-agent/Dockerfile" "${CONFIG_DIR}/js-node24-chrome-agent/Dockerfile"
+install -m 755 "${SCRIPT_DIR}/chromium-wrapper.sh" "${CONFIG_DIR}/chromium-wrapper.sh"
 install -d "${CONFIG_DIR}/qa-guru"
 install -m 755 "${SCRIPT_DIR}/qa-guru/send-allure-telegram.sh" "${CONFIG_DIR}/qa-guru/send-allure-telegram.sh"
 install -m 755 "${SCRIPT_DIR}/qa-guru/render-allure-notifications-config.sh" "${CONFIG_DIR}/qa-guru/render-allure-notifications-config.sh"
@@ -37,12 +41,34 @@ docker pull "${JENKINS_IMAGE:-jenkins/jenkins:2.581-jdk21}"
 
 echo "=== build agent images ==="
 cd "${CONFIG_DIR}"
-${COMPOSE} --env-file "${ENV_FILE}" build
+# Chrome variants intentionally layer on the regular images. Build one base
+# service per fleet first so a fresh host does not depend on compose build order.
+${COMPOSE} --env-file "${ENV_FILE}" build \
+  java-jdk21-jenkins-agent-1 python-python314-jenkins-agent-1 js-node24-jenkins-agent-1
+
+chrome_ready=1
+for var in JAVA_JDK21_CHROME_AGENT_1_SECRET PYTHON_PYTHON314_CHROME_AGENT_1_SECRET JS_NODE24_CHROME_AGENT_1_SECRET; do
+  value="${!var:-}"
+  if [[ -z "$value" || "$value" == "replace-me" ]]; then
+    echo "embedded-chrome: skip ($var is missing)" >&2
+    chrome_ready=0
+  fi
+done
+
+profile_args=()
+if [[ "$chrome_ready" == "1" ]]; then
+  profile_args=(--profile embedded-chrome)
+  ${COMPOSE} --env-file "${ENV_FILE}" "${profile_args[@]}" build \
+    java-jdk21-chrome-jenkins-agent-1 python-python314-chrome-jenkins-agent-1 js-node24-chrome-jenkins-agent-1
+else
+  echo "embedded-chrome: create Jenkins nodes/secrets first; regular educational agents are still deployed" >&2
+fi
+${COMPOSE} --env-file "${ENV_FILE}" "${profile_args[@]}" build
 
 echo "=== up (preserve /var/jenkins_home) ==="
-${COMPOSE} --env-file "${ENV_FILE}" up -d --remove-orphans
+${COMPOSE} --env-file "${ENV_FILE}" "${profile_args[@]}" up -d --remove-orphans
 
 echo "=== status ==="
-${COMPOSE} --env-file "${ENV_FILE}" ps
+${COMPOSE} --env-file "${ENV_FILE}" "${profile_args[@]}" ps
 
 echo "Deploy complete."

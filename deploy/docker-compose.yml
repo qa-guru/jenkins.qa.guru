@@ -374,3 +374,74 @@ services:
         limits:
           cpus: "1.0"
           memory: 2G
+
+  java-jdk21-chrome-jenkins-agent-1:
+    profiles: ["embedded-chrome"]
+    image: java-jdk21-chrome-jenkins-agent-ext
+    build:
+      context: .
+      dockerfile: java-jdk21-chrome-agent/Dockerfile
+    init: true
+    user: root
+    command: >-
+      java -jar /usr/share/jenkins/agent.jar
+      -url http://jenkins:8080
+      ${JAVA_JDK21_CHROME_AGENT_1_SECRET}
+      java-jdk21-chrome-jenkins-agent-1
+    restart: unless-stopped
+    networks:
+      - my-network
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 3G
+
+  python-python314-chrome-jenkins-agent-1:
+    profiles: ["embedded-chrome"]
+    image: python-python314-chrome-jenkins-agent-ext
+    build:
+      context: .
+      dockerfile: python-python314-chrome-agent/Dockerfile
+    init: true
+    user: root
+    command: >-
+      -url http://jenkins:8080
+      ${PYTHON_PYTHON314_CHROME_AGENT_1_SECRET}
+      python-python314-chrome-jenkins-agent-1
+    restart: unless-stopped
+    networks:
+      - my-network
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    deploy:
+      resources:
+        limits:
+          cpus: "0.75"
+          memory: 2G
+
+  js-node24-chrome-jenkins-agent-1:
+    profiles: ["embedded-chrome"]
+    image: js-node24-chrome-jenkins-agent-ext
+    build:
+      context: .
+      dockerfile: js-node24-chrome-agent/Dockerfile
+    init: true
+    user: root
+    command: >-
+      java -jar /usr/share/jenkins/agent.jar
+      -url http://jenkins:8080
+      ${JS_NODE24_CHROME_AGENT_1_SECRET}
+      js-node24-chrome-jenkins-agent-1
+    restart: unless-stopped
+    networks:
+      - my-network
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 3G

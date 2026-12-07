@@ -11,6 +11,10 @@ Jenkins controller + inbound agents через Docker Compose на prod-хост
   java-jdk21-agent/Dockerfile
   python-python314-agent/Dockerfile
   js-node24-agent/Dockerfile
+  java-jdk21-chrome-agent/Dockerfile
+  python-python314-chrome-agent/Dockerfile
+  js-node24-chrome-agent/Dockerfile
+  chromium-wrapper.sh
   qa-guru/send-allure-telegram.sh   ← baked into agents → /opt/qa-guru/bin/
   qa-guru/allure-notifications.version  ← pin (= docs/allure-notifications/VERSION)
   bin/sync-nginx.sh
@@ -24,8 +28,27 @@ Jenkins controller + inbound agents через Docker Compose на prod-хост
 | java-jdk21-jenkins-agent-{1..5} | `java-jdk21-jenkins-agent-ext` (Node **26.7.0** for A3 CLI) | internal |
 | python-python314-jenkins-agent-{1..5} | `python-python314-jenkins-agent-ext` (Node **26.7.0** musl) | internal |
 | js-node24-jenkins-agent-{1..5} | `js-node24-jenkins-agent-ext` (Node **26.7.0**, label stays `js-node24`) | internal |
+| java-jdk21-chrome-jenkins-agent-1 | `java-jdk21-chrome-jenkins-agent-ext` (base + Debian Chromium/driver) | internal |
+| python-python314-chrome-jenkins-agent-1 | `python-python314-chrome-jenkins-agent-ext` (base + Alpine Chromium/driver) | internal |
+| js-node24-chrome-jenkins-agent-1 | `js-node24-chrome-jenkins-agent-ext` (base + Playwright Chromium baked) | internal |
 
 Nginx: `/etc/nginx/sites-available/jenkins` → `127.0.0.1:8082`.
+
+### Embedded Chrome agents
+
+Обычные учебные агенты намеренно остаются browserless: базовые курсы работают через Selenoid.
+Для Test Evolution embedded-прогонов существуют отдельные parallel nodes:
+
+| Node | Label | Browser contract |
+|------|-------|------------------|
+| `java-jdk21-chrome-jenkins-agent-1` | `java-jdk21-chrome` | Debian `chromium` + `chromium-driver`, binary wrapper `--no-sandbox --disable-dev-shm-usage` |
+| `python-python314-chrome-jenkins-agent-1` | `python-python314-chrome` | Alpine `chromium` + `chromium-chromedriver` (musl-compatible), тот же wrapper |
+| `js-node24-chrome-jenkins-agent-1` | `js-node24-chrome` | Playwright-managed Chromium, запечённый в image по pin `1.65.1` |
+
+Перед `up -d` эти три node нужно создать в Jenkins вручную/отдельной операцией и взять secrets в
+`/var/docker-compose-config/agents.env`. Не добавлять chrome-labels к существующим учебным nodes.
+Сервисы находятся в compose profile `embedded-chrome`: пока secrets не заполнены, обычный deploy
+строит и поднимает только существующий учебный fleet и явно пишет skip вместо запуска сломанных агентов.
 
 **Security canon (P4 2026-09-05):** `oic-auth` + Role Strategy (`/staff` `/mentors` `/students`). `/signup` 404. Break-glass — `escapeHatch` user `admin`. OIDC username/group **CaseInsensitive** (explicit, matches Keycloak). Project naming — **Role-based** (`forceExistingJobs=false`). Controller pin **`jenkins/jenkins:2.581-jdk21`** (host `/var/docker-compose-config/.env`; weekly 2.581 cosmetics 2026-09-10, not security). Re-apply: `python3 deploy/oidc.py verify`. **Do not** run `../dev/scripts/harden-jenkins-security.sh` — it rewinds to HudsonPrivate.
 
