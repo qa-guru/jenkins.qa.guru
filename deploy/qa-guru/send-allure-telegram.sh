@@ -3,10 +3,9 @@
 # allure2: jar pin from docs/allure-notifications/JAR-A2-VERSION (4.x A2 pie + text).
 # allure3: CLI pin from docs/allure-notifications/VERSION (6.x A3 collage).
 #
-# Egress is config.proxy in notifications/config.json (socks5 host/port +
-# username/password — proxy auth is mandatory since 2026-08-06; the ipset
-# allowlist stays the real perimeter). This script does not wrap java/npx with
-# proxychains and does not patch the JSON.
+# Egress is transparent: agents resolve api.telegram.org to the Jenkins
+# telegram-egress-relay. No proxy host/credentials are present in job XML or
+# notifications/config.json, and this script does not patch the JSON.
 #
 # The config comes from the Create/Update Text File build step (notifications/config.json).
 #
@@ -75,7 +74,7 @@ send_with_retry() {
   done
 }
 
-# --- allure2: jar (4.x) — SOCKS from config.proxy ---
+# --- allure2: jar (4.x) — Telegram via transparent egress ---
 if [[ "$REPORT" == "allure2" ]]; then
   JAR="allure-notifications-${JAR_VERSION}.jar"
   if [[ ! -f "$JAR" ]]; then
