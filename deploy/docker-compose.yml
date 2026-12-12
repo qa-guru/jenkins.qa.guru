@@ -35,6 +35,38 @@ services:
       retries: 3
       start_period: 120s
 
+  telegram-egress-relay:
+    image: telegram-egress-relay-ext
+    build:
+      context: .
+      dockerfile: telegram-egress/Dockerfile
+    init: true
+    restart: unless-stopped
+    networks:
+      my-network:
+        aliases:
+          # Docker embedded DNS makes agents resolve api.telegram.org here.
+          # The relay only forwards to Telegram, so jobs need no visible proxy config.
+          - api.telegram.org
+    environment:
+      TELEGRAM_EDGE_IPS: ${TELEGRAM_EDGE_IPS:-149.154.167.220,149.154.166.110}
+      TELEGRAM_EGRESS_MODE: ${TELEGRAM_EGRESS_MODE:-auto}
+      TELEGRAM_SOCKS_HOST: ${TELEGRAM_SOCKS_HOST:-}
+      TELEGRAM_SOCKS_PORT: ${TELEGRAM_SOCKS_PORT:-7777}
+      TELEGRAM_SOCKS_USERNAME: ${TELEGRAM_SOCKS_USERNAME:-}
+      TELEGRAM_SOCKS_PASSWORD: ${TELEGRAM_SOCKS_PASSWORD:-}
+    deploy:
+      resources:
+        limits:
+          cpus: "0.1"
+          memory: 64M
+    healthcheck:
+      test: ["CMD-SHELL", "python3 -c 'import os; os.kill(1, 0)'"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
   java-jdk21-jenkins-agent-1:
     image: java-jdk21-jenkins-agent-ext
     build:

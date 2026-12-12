@@ -15,6 +15,8 @@ Jenkins controller + inbound agents через Docker Compose на prod-хост
   python-python314-chrome-agent/Dockerfile
   js-node24-chrome-agent/Dockerfile
   chromium-wrapper.sh
+  telegram-egress/Dockerfile       ← Telegram-only egress relay
+  telegram-egress/telegram_egress_relay.py
   qa-guru/send-allure-telegram.sh   ← baked into agents → /opt/qa-guru/bin/
   qa-guru/allure-notifications.version  ← pin (= docs/allure-notifications/VERSION)
   bin/sync-nginx.sh
@@ -31,6 +33,7 @@ Jenkins controller + inbound agents через Docker Compose на prod-хост
 | java-jdk21-chrome-jenkins-agent-1 | `java-jdk21-chrome-jenkins-agent-ext` (base + Debian Chromium/driver) | internal |
 | python-python314-chrome-jenkins-agent-1 | `python-python314-chrome-jenkins-agent-ext` (base + Alpine Chromium/driver) | internal |
 | js-node24-chrome-jenkins-agent-1 | `js-node24-chrome-jenkins-agent-ext` (base + Playwright Chromium baked) | internal |
+| telegram-egress-relay | `telegram-egress-relay-ext` (Python 3.14, stdlib-only) | internal only; network alias `api.telegram.org` |
 
 Nginx: `/etc/nginx/sites-available/jenkins` → `127.0.0.1:8082`.
 
@@ -171,6 +174,16 @@ sudo NGINX_CONF_SRC=./deploy/nginx-jenkins.conf ./deploy/sync-nginx.sh
 | `allure3.json.tmpl` · `allure2.json.tmpl` | общий конфиг allure-notifications на все стеки |
 | `allure-notifications.version` · `allure-notifications-jar-a2.version` | version pins |
 
+### Telegram egress relay
+
+`telegram-egress-relay` поднят в той же Docker network и имеет network alias `api.telegram.org`.
+Поэтому agents и controller продолжают использовать обычный hostname Telegram API, но TCP/443
+прозрачно попадает в relay. Relay фиксирует destination `api.telegram.org:443`: это не generic
+proxy, и student jobs не содержат proxy host или upstream credentials. Режим по умолчанию —
+direct Telegram edge (`149.154.167.220`, fallback `149.154.166.110`). Опциональный authenticated
+SOCKS upstream можно добавить только в server-side `agents.env` через `TELEGRAM_SOCKS_*`; он не
+попадает ни в job XML, ни в workspace, ни в student-controlled agent containers.
+
 ---
 
 ## Проверка
@@ -186,5 +199,6 @@ docker compose -f /var/docker-compose-config/docker-compose.yml ps
 ## Безопасность
 
 - Agent secrets вынесены из `docker-compose.yml` в `agents.env` (chmod 600).
+- Telegram upstream credentials, если включён optional SOCKS fallback, живут только в server-side `agents.env`; job XML и agent workspaces не содержат proxy secrets.
 - Не коммитить `agents.env` и не логировать secrets в CI.
 - При ротации secret в Jenkins UI — обновить `agents.env` и `docker compose up -d`.
