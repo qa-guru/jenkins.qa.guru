@@ -100,18 +100,24 @@ for var in JAVA_JDK21_CHROME_AGENT_1_SECRET PYTHON_PYTHON314_CHROME_AGENT_1_SECR
 done
 
 profile_args=()
+remove_orphans_args=(--remove-orphans)
 if [[ "$chrome_ready" == "1" ]]; then
   profile_args=(--profile embedded-chrome)
   ${COMPOSE} --env-file "${ENV_FILE}" "${profile_args[@]}" build \
     java-jdk21-chrome-jenkins-agent-1 python-python314-chrome-jenkins-agent-1 js-node24-chrome-jenkins-agent-1
 else
   echo "embedded-chrome: create Jenkins nodes/secrets first; regular educational agents are still deployed" >&2
+  # Inactive-profile services are treated as orphans by Compose. During the
+  # first bootstrap they do not exist yet, but on a partially repaired host
+  # --remove-orphans would delete the production Chrome fleet together with
+  # the missing secrets. Skip orphan removal only in this degraded mode.
+  remove_orphans_args=()
 fi
 
 assert_jenkins_idle "before up"
 
 echo "=== up (preserve /var/jenkins_home) ==="
-${COMPOSE} --env-file "${ENV_FILE}" "${profile_args[@]}" up -d --remove-orphans
+${COMPOSE} --env-file "${ENV_FILE}" "${profile_args[@]}" up -d "${remove_orphans_args[@]}"
 
 echo "=== status ==="
 ${COMPOSE} --env-file "${ENV_FILE}" "${profile_args[@]}" ps

@@ -65,6 +65,8 @@ Deploy hardening проверен двумя подряд запусками `49
 `/var/docker-compose-config/agents.env` (`selenoid:docker`, `600`). Не добавляйте Chrome-лейблы учебным нодам.
 Сервисы находятся в compose profile `embedded-chrome`: пока secrets не заполнены, обычный deploy
 строит и поднимает только существующий учебный fleet и явно пишет skip вместо запуска сломанных агентов.
+В этом degraded bootstrap режиме deploy также не передаёт `--remove-orphans`, чтобы случайно не удалить
+уже существующие Chrome-контейнеры на частично восстановленном хосте.
 
 **Security canon (P4 2026-09-05):** `oic-auth` + Role Strategy (`/staff` `/mentors` `/students`). `/signup` 404. Break-glass — `escapeHatch` user `admin`. OIDC username/group **CaseInsensitive** (explicit, matches Keycloak). Project naming — **Role-based** (`forceExistingJobs=false`). Controller pin **`jenkins/jenkins:2.581-jdk21`** (host `/var/docker-compose-config/.env`; weekly 2.581 cosmetics 2026-09-10, not security). Re-apply: `python3 deploy/oidc.py verify`. **Do not** run `../dev/scripts/harden-jenkins-security.sh` — it rewinds to HudsonPrivate.
 
@@ -144,6 +146,8 @@ Workflow inputs:
 
 - `jenkins_image` — override `JENKINS_IMAGE` в `agents.env`
 - `sync_nginx` — применить `nginx-jenkins.conf` (proxy на `127.0.0.1:8082`)
+
+`repository_dispatch` принимает те же `ref`/`jenkins_image`/`sync_nginx` в `client_payload`; отсутствующий `ref` означает `main`.
 
 ### Secrets agent'ов
 
