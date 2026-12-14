@@ -9,7 +9,7 @@ code="$(printf '%s\n' "$login_headers" | awk 'NR==1 { print $2 }')"
 login_loc="$(printf '%s\n' "$login_headers" | awk 'tolower($1)=="location:" { print $2; exit }' | tr -d '\r')"
 echo "GET ${BASE_URL}/login → HTTP ${code:-000} Location ${login_loc:-none}"
 
-signup="$(curl -s -o /dev/null -w '%{http_code}' "${BASE_URL}/signup" || true)"
+signup="$(curl -s --max-time 15 -o /dev/null -w '%{http_code}' "${BASE_URL}/signup" || true)"
 echo "GET ${BASE_URL}/signup → HTTP ${signup}"
 if [[ "$signup" != "404" ]]; then
   echo "FAIL: expected 404 from /signup after P4 oic-auth, got ${signup}" >&2

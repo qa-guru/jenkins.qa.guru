@@ -34,7 +34,7 @@ fail=0
 check_url() {
   local label="$1" url="$2" tmp code
   tmp="$(mktemp)"
-  code="$(curl -sL -o "$tmp" -w '%{http_code}' "$url" || echo 000)"
+  code="$(curl -sL --max-time 20 -o "$tmp" -w '%{http_code}' "$url" || echo 000)"
   if [[ "$code" != "200" ]]; then
     echo "FAIL [$code] $label → $url" >&2
     fail=1
@@ -49,8 +49,8 @@ check_url() {
 
 check_redirect() {
   local label="$1" url="$2" code target
-  code="$(curl -s -o /dev/null -w '%{http_code}' "$url" || echo 000)"
-  target="$(curl -s -o /dev/null -w '%{redirect_url}' "$url" || true)"
+  code="$(curl -s --max-time 20 -o /dev/null -w '%{http_code}' "$url" || echo 000)"
+  target="$(curl -s --max-time 20 -o /dev/null -w '%{redirect_url}' "$url" || true)"
   if [[ "$code" == "301" && "$target" == *"/index.html" ]]; then
     echo "OK  [301] $label → index.html"
   else
