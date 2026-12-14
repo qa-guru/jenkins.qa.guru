@@ -49,6 +49,33 @@ jobs:
             echo "sync_nginx=false" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Require idle Jenkins executors
+        env:
+          JENKINS_PUBLIC_URL: ${{ vars.JENKINS_PUBLIC_URL }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${JENKINS_PUBLIC_URL:-}" ]]; then
+            echo "JENKINS_PUBLIC_URL is required for the busy-executor deploy guard" >&2
+            exit 1
+          fi
+          base_url="${JENKINS_PUBLIC_URL%/}"
+          computer_json="$(curl -gfsS --max-time 20 --retry 2 --retry-all-errors "${base_url}/computer/api/json?tree=busyExecutors")"
+          queue_json="$(curl -gfsS --max-time 20 --retry 2 --retry-all-errors "${base_url}/queue/api/json?tree=items[id]")"
+          read -r busy queued < <(python3 - "$computer_json" "$queue_json" <<'PY'
+          import json
+          import sys
+
+          computer = json.loads(sys.argv[1])
+          queue = json.loads(sys.argv[2])
+          print(computer.get("busyExecutors", -1), len(queue.get("items", [])))
+          PY
+          )
+          echo "Jenkins deploy preflight: busyExecutors=${busy}, queuedItems=${queued}"
+          if [[ "${busy}" != "0" || "${queued}" != "0" ]]; then
+            echo "Refusing production deploy: agents are busy or jobs are queued" >&2
+            exit 1
+          fi
+
       - name: Deploy via SSH
         uses: appleboy/ssh-action@v1.2.5
         with:
