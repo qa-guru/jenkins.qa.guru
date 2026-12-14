@@ -1,9 +1,10 @@
-FROM jenkins/agent:jdk21
+FROM jenkins/agent:jdk21@sha256:389c3427e5e9f4ca3cd922b151b72b1fd8c72a04dfa18bdb5f8f7857bfe37c7f
 
 USER root
 
 # Jenkins label stays js-node24; runtime is Node 26 for @qa-guru/allure-notifications 6.2.2 (engines >=26).
 ARG NODE_VER=26.7.0
+ARG NODE_SHA256=bd6b6c31e377bad9ad579bed72e5bc11f4c879ac9452ad51d30e646ea3d828df
 ARG ALLURE_CLI_VER=3.13.0
 
 RUN apt-get update \
@@ -13,8 +14,9 @@ RUN apt-get update \
         ca-certificates \
         proxychains4 \
         libatomic1 \
-    && curl -fsSL "https://nodejs.org/dist/v${NODE_VER}/node-v${NODE_VER}-linux-x64.tar.gz" \
-        | tar -xz -C /opt \
+    && curl -fsSL "https://nodejs.org/dist/v${NODE_VER}/node-v${NODE_VER}-linux-x64.tar.gz" -o /tmp/node.tar.gz \
+    && echo "${NODE_SHA256}  /tmp/node.tar.gz" | sha256sum -c - \
+    && tar -xzf /tmp/node.tar.gz -C /opt \
     && mv "/opt/node-v${NODE_VER}-linux-x64" /opt/node \
     && ln -sfn /opt/node/bin/node /usr/local/bin/node \
     && ln -sfn /opt/node/bin/npm /usr/local/bin/npm \
@@ -23,7 +25,7 @@ RUN apt-get update \
     && ln -sfn /opt/node/bin/allure /usr/local/bin/allure \
     && node --version \
     && allure --version \
-    && rm -rf /var/lib/apt/lists/* /root/.npm
+    && rm -rf /var/lib/apt/lists/* /root/.npm /tmp/node.tar.gz
 
 # Shared Allure notifications contour (SSOT: deploy/qa-guru/ ← dev/scripts + dev/notifications)
 # Pins: docs/allure-notifications/VERSION (CLI 6.x A3) · JAR-A2-VERSION (jar 4.x A2)

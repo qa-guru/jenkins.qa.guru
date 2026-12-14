@@ -78,7 +78,7 @@ install -m 755 "${SCRIPT_DIR}/sync-nginx.sh" "${CONFIG_DIR}/bin/sync-nginx.sh"
 echo "=== pull Jenkins controller image ==="
 # shellcheck disable=SC1090
 set -a && source "${ENV_FILE}" && set +a
-docker pull "${JENKINS_IMAGE:-jenkins/jenkins:2.581-jdk21}"
+docker pull "${JENKINS_IMAGE:-jenkins/jenkins:2.581-jdk21@sha256:1446dbeea31e0b6c28a22e45984f5e0dee19ac0e2203b99c6c74fba7a8db7808}"
 
 echo "=== build agent images ==="
 cd "${CONFIG_DIR}"

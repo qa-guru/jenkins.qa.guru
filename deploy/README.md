@@ -26,7 +26,7 @@ Jenkins controller + inbound agents через Docker Compose на prod-хост
 
 | Сервис | Образ | Порты |
 |--------|-------|-------|
-| jenkins | `jenkins/jenkins:2.581-jdk21` | **`127.0.0.1:8082`→8080**, **`127.0.0.1:50000`** (не `0.0.0.0`) |
+| jenkins | `jenkins/jenkins:2.581-jdk21@sha256:1446dbeea31e…` | **`127.0.0.1:8082`→8080**, **`127.0.0.1:50000`** (не `0.0.0.0`) |
 | java-jdk21-jenkins-agent-{1..5} | `java-jdk21-jenkins-agent-ext` (Node **26.7.0** for A3 CLI) | internal |
 | python-python314-jenkins-agent-{1..5} | `python-python314-jenkins-agent-ext` (Node **26.7.0** musl) | internal |
 | js-node24-jenkins-agent-{1..5} | `js-node24-jenkins-agent-ext` (Node **26.7.0**, label stays `js-node24`) | internal |
@@ -68,7 +68,7 @@ Deploy hardening проверен двумя подряд запусками `49
 В этом degraded bootstrap режиме deploy также не передаёт `--remove-orphans`, чтобы случайно не удалить
 уже существующие Chrome-контейнеры на частично восстановленном хосте.
 
-**Security canon (P4 2026-09-05):** `oic-auth` + Role Strategy (`/staff` `/mentors` `/students`). `/signup` 404. Break-glass — `escapeHatch` user `admin`. OIDC username/group **CaseInsensitive** (explicit, matches Keycloak). Project naming — **Role-based** (`forceExistingJobs=false`). Controller pin **`jenkins/jenkins:2.581-jdk21`** (host `/var/docker-compose-config/.env`; weekly 2.581 cosmetics 2026-09-10, not security). Re-apply: `python3 deploy/oidc.py verify`. **Do not** run `../dev/scripts/harden-jenkins-security.sh` — it rewinds to HudsonPrivate.
+**Security canon (P4 2026-09-05):** `oic-auth` + Role Strategy (`/staff` `/mentors` `/students`). `/signup` 404. Break-glass — `escapeHatch` user `admin`. OIDC username/group **CaseInsensitive** (explicit, matches Keycloak). Project naming — **Role-based** (`forceExistingJobs=false`). Controller pin **`jenkins/jenkins:2.581-jdk21@sha256:1446dbeea31e…`** (host `/var/docker-compose-config/.env`; weekly 2.581 cosmetics 2026-09-10, not security). Re-apply: `python3 deploy/oidc.py verify`. **Do not** run `../dev/scripts/harden-jenkins-security.sh` — it rewinds to HudsonPrivate.
 
 **Security canon (2026-08-10, superseded):** matrix `Hudson.Administer` только у `admin`; публичный HTTP только nginx → `127.0.0.1:8082`.
 
@@ -108,6 +108,10 @@ sudo JENKINS_CONFIG_DIR=/var/docker-compose-config ./deploy/deploy.sh
 Перед запуском убедитесь, что Jenkins не выполняет билды и очередь пуста: deploy пересоздаёт agent containers при изменении их образов или compose-конфигурации.
 
 `deploy.sh` выставляет `BUILDX_NO_DEFAULT_ATTESTATIONS=1`: образы локальные и не публикуются, а default provenance attestation в containerd image store содержит timestamp/invocation id. Каждый buildable image также собирается только один раз: параллельная сборка нескольких compose-сервисов с одним image name перезаписывает metadata. Без этого даже cache hit меняет image ID и Compose пересоздаёт неизменённые агенты.
+
+Base images в Dockerfiles и controller default пинятся по immutable digest; mutable tag остаётся только для читаемости. Node.js tarballs проверяются по SHA256 из официального `SHASUMS256.txt` перед распаковкой. Distro packages (`apt`/`apk`) пока остаются floating внутри зафиксированного base image и требуют отдельной политики snapshot/pinning.
+
+Controller не должен иметь host-root access: `privileged` и mounts `/var/run/docker.sock`/`/usr/local/bin/docker` удалены. Built-In Node держит `0 executors`, docker-plugin отсутствует, поэтому jobs и Jenkins core не используют Docker API на controller.
 
 ---
 
