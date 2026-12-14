@@ -7,6 +7,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CONFIG_DIR="${JENKINS_CONFIG_DIR:-/var/docker-compose-config}"
 ENV_FILE="${JENKINS_AGENTS_ENV:-${CONFIG_DIR}/agents.env}"
 COMPOSE="${DOCKER_COMPOSE:-docker compose}"
+export BUILDX_NO_DEFAULT_ATTESTATIONS=1
 
 if [[ ! -f "${ENV_FILE}" ]]; then
   echo "Missing ${ENV_FILE}" >&2
