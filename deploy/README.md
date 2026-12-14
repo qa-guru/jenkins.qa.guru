@@ -47,6 +47,11 @@ Python/Selene `#484` и JavaScript/Playwright `#485` получили соотв
 Контрольный Java/Selenide `#486` с `browserFarm=selenoid` прошёл на `java-jdk21-jenkins-agent-5`.
 Все четыре прогона завершились `SUCCESS`, в каждом JUnit записал один пройденный тест.
 
+Deploy hardening проверен двумя подряд запусками `49388770122` и `49389183514` на одном commit:
+второй запуск не изменил fingerprint всех 20 compose-контейнеров (container ID, image ID, start time).
+После финальной нормализации контрольный Java/Selenide `#487` с `browserFarm=selenoid` завершился
+`SUCCESS`, в JUnit записан один пройденный тест.
+
 Обычные учебные агенты намеренно остаются browserless: базовые курсы работают через Selenoid.
 Для Test Evolution embedded-прогонов существуют отдельные parallel nodes:
 
