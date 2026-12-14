@@ -12,7 +12,6 @@ services:
   jenkins:
     container_name: jenkins
     image: ${JENKINS_IMAGE:-jenkins/jenkins:2.581-jdk21@sha256:1446dbeea31e0b6c28a22e45984f5e0dee19ac0e2203b99c6c74fba7a8db7808}
-    user: root
     environment:
       JAVA_OPTS: "-Xmx2g -Xms512m -XX:+UseG1GC"
     ports:

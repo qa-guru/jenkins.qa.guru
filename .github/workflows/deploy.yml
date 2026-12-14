@@ -158,18 +158,27 @@ jobs:
               download "https://raw.githubusercontent.com/${REPO}/${REF}/deploy/qa-guru/${f}" -o "$STAGING/qa-guru/${f}"
             done
             download "https://raw.githubusercontent.com/${REPO}/${REF}/deploy/sync-nginx.sh" -o "$STAGING/sync-nginx.sh"
+            download "https://raw.githubusercontent.com/${REPO}/${REF}/deploy/backup-jenkins-config.sh" -o "$STAGING/backup-jenkins-config.sh"
             download "https://raw.githubusercontent.com/${REPO}/${REF}/deploy/nginx-jenkins.conf" -o "$STAGING/nginx-jenkins.conf"
             chmod +x "$STAGING/deploy.sh" "$STAGING/sync-nginx.sh"
             if [[ -n "${DEPLOY_JENKINS_IMAGE:-}" ]]; then
-              if sudo grep -q '^JENKINS_IMAGE=' "$JENKINS_CONFIG_DIR/agents.env"; then
-                sudo sed -i "s|^JENKINS_IMAGE=.*|JENKINS_IMAGE=${DEPLOY_JENKINS_IMAGE}|" "$JENKINS_CONFIG_DIR/agents.env"
-              else
-                echo "JENKINS_IMAGE=${DEPLOY_JENKINS_IMAGE}" | sudo tee -a "$JENKINS_CONFIG_DIR/agents.env" >/dev/null
-              fi
+              # agents.env is the effective deploy env file; legacy .env is kept
+              # in sync for manual compose invocations on the host.
+              for envf in agents.env .env; do
+                envpath="$JENKINS_CONFIG_DIR/$envf"
+                [[ -f "$envpath" ]] || continue
+                if grep -q '^JENKINS_IMAGE=' "$envpath"; then
+                  sed -i "s|^JENKINS_IMAGE=.*|JENKINS_IMAGE=${DEPLOY_JENKINS_IMAGE}|" "$envpath"
+                else
+                  echo "JENKINS_IMAGE=${DEPLOY_JENKINS_IMAGE}" >> "$envpath"
+                fi
+              done
             fi
-            sudo JENKINS_CONFIG_DIR="$JENKINS_CONFIG_DIR" JENKINS_PUBLIC_URL="$JENKINS_PUBLIC_URL" bash "$STAGING/deploy.sh"
+            bash "$STAGING/deploy.sh"
             if [[ "${DEPLOY_SYNC_NGINX:-false}" == "true" ]]; then
-              sudo install -m 755 "$STAGING/sync-nginx.sh" "$JENKINS_CONFIG_DIR/bin/sync-nginx.sh"
+              install -m 755 "$STAGING/sync-nginx.sh" "$JENKINS_CONFIG_DIR/bin/sync-nginx.sh"
+              # sync-nginx needs root only for /etc/nginx + systemctl reload;
+              # sudoers scopes the deploy user to exactly this one command.
               sudo NGINX_CONF_SRC="$STAGING/nginx-jenkins.conf" "$JENKINS_CONFIG_DIR/bin/sync-nginx.sh"
             fi
 

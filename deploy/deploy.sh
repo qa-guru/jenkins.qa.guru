@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Deploy Jenkins stack to jenkins.qa.guru host.
-# Run as the production deploy user with sudo on Box2.
+# Runs as the production deploy user on Box2 — no root required.
+# Root is needed only for the optional nginx sync (scoped sudoers entry).
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -74,6 +75,7 @@ install -m 644 "${SCRIPT_DIR}/qa-guru/allure2.json.tmpl" "${CONFIG_DIR}/qa-guru/
 install -m 644 "${SCRIPT_DIR}/qa-guru/allure-notifications.version" "${CONFIG_DIR}/qa-guru/allure-notifications.version"
 install -m 644 "${SCRIPT_DIR}/qa-guru/allure-notifications-jar-a2.version" "${CONFIG_DIR}/qa-guru/allure-notifications-jar-a2.version"
 install -m 755 "${SCRIPT_DIR}/sync-nginx.sh" "${CONFIG_DIR}/bin/sync-nginx.sh"
+install -m 755 "${SCRIPT_DIR}/backup-jenkins-config.sh" "${CONFIG_DIR}/bin/backup-jenkins-config.sh"
 
 echo "=== pull Jenkins controller image ==="
 # shellcheck disable=SC1090
