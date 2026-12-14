@@ -78,8 +78,10 @@ echo "=== build agent images ==="
 cd "${CONFIG_DIR}"
 # Chrome variants intentionally layer on the regular images. Build one base
 # service per fleet first so a fresh host does not depend on compose build order.
+# Each image is built exactly once: parallel builds of services sharing one
+# image rewrite its metadata and produce unstable image IDs with the containerd image store.
 ${COMPOSE} --env-file "${ENV_FILE}" build \
-  java-jdk21-jenkins-agent-1 python-python314-jenkins-agent-1 js-node24-jenkins-agent-1
+  telegram-egress-relay java-jdk21-jenkins-agent-1 python-python314-jenkins-agent-1 js-node24-jenkins-agent-1
 
 chrome_ready=1
 for var in JAVA_JDK21_CHROME_AGENT_1_SECRET PYTHON_PYTHON314_CHROME_AGENT_1_SECRET JS_NODE24_CHROME_AGENT_1_SECRET; do
@@ -98,7 +100,6 @@ if [[ "$chrome_ready" == "1" ]]; then
 else
   echo "embedded-chrome: create Jenkins nodes/secrets first; regular educational agents are still deployed" >&2
 fi
-${COMPOSE} --env-file "${ENV_FILE}" "${profile_args[@]}" build
 
 assert_jenkins_idle "before up"
 

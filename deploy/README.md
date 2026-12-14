@@ -100,7 +100,7 @@ sudo JENKINS_CONFIG_DIR=/var/docker-compose-config ./deploy/deploy.sh
 Обновляет compose и Dockerfiles, `docker compose build`, `up -d`. **`/var/jenkins_home` не удаляется.**
 Перед запуском убедитесь, что Jenkins не выполняет билды и очередь пуста: deploy пересоздаёт agent containers при изменении их образов или compose-конфигурации.
 
-`deploy.sh` выставляет `BUILDX_NO_DEFAULT_ATTESTATIONS=1`: образы локальные и не публикуются, а default provenance attestation в containerd image store содержит timestamp/invocation id. Без этого даже cache hit меняет image ID и Compose пересоздаёт неизменённые агенты.
+`deploy.sh` выставляет `BUILDX_NO_DEFAULT_ATTESTATIONS=1`: образы локальные и не публикуются, а default provenance attestation в containerd image store содержит timestamp/invocation id. Каждый buildable image также собирается только один раз: параллельная сборка нескольких compose-сервисов с одним image name перезаписывает metadata. Без этого даже cache hit меняет image ID и Compose пересоздаёт неизменённые агенты.
 
 ---
 
