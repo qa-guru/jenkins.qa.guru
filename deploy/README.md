@@ -65,7 +65,11 @@ Deploy выполняется от `qaguru` **без root**: membership в гр�
 `/var/docker-compose-config` (`qaguru:docker`, `agents.env` — `qaguru:docker 600`). Root нужен только
 для nginx sync — sudoers ограничен ровно одной командой
 (`/etc/sudoers.d/qaguru-jenkins-nginx`, как и исторический `selenoid-jenkins-nginx`).
-`/etc/sudoers.d/qaguru` с `NOPASSWD:ALL` удалён; recovery path — root SSH key
+`/etc/sudoers.d/qaguru` с `NOPASSWD:ALL` пока остаётся: inventory 2026-12-15 показал, что
+deploy-скрипты grafana/prometheus/selenoid-edge на этом же хосте ходят через `qaguru@box2-ci`
+с произвольными `sudo certbot/nginx/mv/tee` — их сужение это отдельная cross-project задача.
+Jenkins-контур от broad sudo больше не зависит, поэтому после миграции тех сервисов запись
+можно удалить без влияния на Jenkins. Recovery path — root SSH key
 (`PermitRootLogin without-password`) и тот же ключ у пользователя `selenoid`.
 
 ### Embedded Chrome agents
