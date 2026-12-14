@@ -8,6 +8,10 @@ on:
         required: false
         default: main
 
+concurrency:
+  group: jenkins-production
+  cancel-in-progress: false
+
 jobs:
   nginx:
     runs-on: ubuntu-latest

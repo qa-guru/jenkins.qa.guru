@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Deploy Jenkins stack to jenkins.qa.guru host.
-# Run as deploy user (selenoid) — needs write access to JENKINS_CONFIG_DIR.
+# Run as the production deploy user with sudo on Box2.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -12,6 +12,13 @@ export BUILDX_NO_DEFAULT_ATTESTATIONS=1
 if [[ ! -f "${ENV_FILE}" ]]; then
   echo "Missing ${ENV_FILE}" >&2
   echo "Copy deploy/agents.env.example → ${ENV_FILE} and fill agent secrets." >&2
+  exit 1
+fi
+
+LOCK_FILE="${CONFIG_DIR}/.deploy.lock"
+exec 9>"${LOCK_FILE}"
+if ! flock -n 9; then
+  echo "Refusing production deploy: another deploy holds ${LOCK_FILE}" >&2
   exit 1
 fi
 

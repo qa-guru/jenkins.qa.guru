@@ -120,8 +120,10 @@ Workflow [`.github/workflows/deploy.yml`](../.github/workflows/deploy.yml):
 
 Workflow делает раннюю проверку публичного Jenkins API, а `deploy.sh` повторяет её перед sync и непосредственно
 перед `up`: deploy останавливается, если `busyExecutors != 0`, очередь не пуста или API недоступен при healthy
-controller. Если controller уже не healthy, скрипт пишет warning и разрешает recovery deploy. Это fail-closed
-guard, а не distributed lock — не запускайте прогоны вручную в окне deploy.
+controller. Если controller уже не healthy, скрипт пишет warning и разрешает recovery deploy. Дополнительно
+`${JENKINS_CONFIG_DIR}/.deploy.lock` через `flock` не даёт двум deploy-процессам одновременно менять хост.
+Это fail-closed guard и host-local mutex, а не distributed lock для Jenkins jobs — не запускайте прогоны
+вручную в окне deploy.
 
 ### Environment `jenkins-production`
 
