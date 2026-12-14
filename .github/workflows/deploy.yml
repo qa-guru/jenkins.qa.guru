@@ -59,8 +59,11 @@ jobs:
             exit 1
           fi
           base_url="${JENKINS_PUBLIC_URL%/}"
-          computer_json="$(curl -gfsS --max-time 20 --retry 2 --retry-all-errors "${base_url}/computer/api/json?tree=busyExecutors")"
-          queue_json="$(curl -gfsS --max-time 20 --retry 2 --retry-all-errors "${base_url}/queue/api/json?tree=items[id]")"
+          if ! computer_json="$(curl -gfsS --max-time 20 --retry 2 --retry-all-errors "${base_url}/computer/api/json?tree=busyExecutors")" \
+            || ! queue_json="$(curl -gfsS --max-time 20 --retry 2 --retry-all-errors "${base_url}/queue/api/json?tree=items[id]")"; then
+            echo "WARN: Jenkins preflight is unavailable; deploy.sh will decide from the controller state before touching containers" >&2
+            exit 0
+          fi
           read -r busy queued < <(python3 - "$computer_json" "$queue_json" <<'PY'
           import json
           import sys
@@ -87,6 +90,7 @@ jobs:
             set -euo pipefail
             export JENKINS_CONFIG_DIR="${{ vars.JENKINS_CONFIG_DIR }}"
             export JENKINS_CONFIG_DIR="${JENKINS_CONFIG_DIR:-/var/docker-compose-config}"
+            export JENKINS_PUBLIC_URL="${{ vars.JENKINS_PUBLIC_URL }}"
             STAGING="$HOME/.jenkins-deploy"
             REPO="qa-guru/jenkins.qa.guru"
             REF="${{ steps.meta.outputs.ref }}"
@@ -117,7 +121,7 @@ jobs:
                 echo "JENKINS_IMAGE=${{ steps.meta.outputs.jenkins_image }}" | sudo tee -a "$JENKINS_CONFIG_DIR/agents.env" >/dev/null
               fi
             fi
-            sudo JENKINS_CONFIG_DIR="$JENKINS_CONFIG_DIR" bash "$STAGING/deploy.sh"
+            sudo JENKINS_CONFIG_DIR="$JENKINS_CONFIG_DIR" JENKINS_PUBLIC_URL="$JENKINS_PUBLIC_URL" bash "$STAGING/deploy.sh"
             if [[ "${{ steps.meta.outputs.sync_nginx }}" == "true" ]]; then
               sudo install -m 755 "$STAGING/sync-nginx.sh" "$JENKINS_CONFIG_DIR/bin/sync-nginx.sh"
               sudo NGINX_CONF_SRC="$STAGING/nginx-jenkins.conf" "$JENKINS_CONFIG_DIR/bin/sync-nginx.sh"

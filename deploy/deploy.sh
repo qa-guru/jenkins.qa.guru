@@ -14,6 +14,38 @@ if [[ ! -f "${ENV_FILE}" ]]; then
   exit 1
 fi
 
+jenkins_idle_counts() {
+  local base_url="$1" computer_json queue_json
+  computer_json="$(curl -gfsS --max-time 20 --retry 2 --retry-all-errors "${base_url}/computer/api/json?tree=busyExecutors")" || return 1
+  queue_json="$(curl -gfsS --max-time 20 --retry 2 --retry-all-errors "${base_url}/queue/api/json?tree=items[id]")" || return 1
+  python3 -c 'import json,sys; computer=json.loads(sys.argv[1]); queue=json.loads(sys.argv[2]); print(computer.get("busyExecutors", -1), len(queue.get("items", [])))' "$computer_json" "$queue_json"
+}
+
+assert_jenkins_idle() {
+  local phase="$1" base_url counts busy queued controller_state
+  base_url="${JENKINS_PUBLIC_URL:-https://jenkins.qa.guru}"
+  base_url="${base_url%/}"
+  if counts="$(jenkins_idle_counts "$base_url")"; then
+    read -r busy queued <<<"$counts"
+    echo "jenkins idle check (${phase}): busyExecutors=${busy}, queuedItems=${queued}"
+    if [[ "$busy" != "0" || "$queued" != "0" ]]; then
+      echo "Refusing production deploy: agents are busy or jobs are queued" >&2
+      return 1
+    fi
+    return 0
+  fi
+
+  controller_state="$(docker inspect -f '{{.State.Status}}{{if .State.Health}} {{.State.Health.Status}}{{end}}' jenkins 2>/dev/null || true)"
+  controller_state="${controller_state:-missing}"
+  if [[ "$controller_state" == "running healthy" ]]; then
+    echo "Refusing production deploy: Jenkins idle check is unavailable while the controller is running healthy" >&2
+    return 1
+  fi
+  echo "WARN: Jenkins idle check unavailable (${phase}); controller state is '${controller_state}', continuing recovery deploy" >&2
+}
+
+assert_jenkins_idle "before sync"
+
 echo "=== sync compose + agent Dockerfiles → ${CONFIG_DIR} ==="
 install -d "${CONFIG_DIR}/java-jdk21-agent" "${CONFIG_DIR}/java-jdk17-agent" "${CONFIG_DIR}/python-python314-agent" "${CONFIG_DIR}/js-node24-agent" "${CONFIG_DIR}/java-jdk21-chrome-agent" "${CONFIG_DIR}/python-python314-chrome-agent" "${CONFIG_DIR}/js-node24-chrome-agent" "${CONFIG_DIR}/telegram-egress" "${CONFIG_DIR}/bin"
 install -m 644 "${SCRIPT_DIR}/docker-compose.yml" "${CONFIG_DIR}/docker-compose.yml"
@@ -66,6 +98,8 @@ else
   echo "embedded-chrome: create Jenkins nodes/secrets first; regular educational agents are still deployed" >&2
 fi
 ${COMPOSE} --env-file "${ENV_FILE}" "${profile_args[@]}" build
+
+assert_jenkins_idle "before up"
 
 echo "=== up (preserve /var/jenkins_home) ==="
 ${COMPOSE} --env-file "${ENV_FILE}" "${profile_args[@]}" up -d --remove-orphans
