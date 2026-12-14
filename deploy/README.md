@@ -37,6 +37,37 @@ Jenkins controller + inbound agents через Docker Compose на prod-хост
 
 Nginx: `/etc/nginx/sites-available/jenkins` → `127.0.0.1:8082`.
 
+### Backup конфигурации контроллера
+
+`/var/jenkins_home` — это ~21G, из которых почти всё занимают build history и artifacts.
+Они воспроизводимы, а вот job definitions, credentials, security realm, users и node definitions — нет.
+Поэтому backup покрывает **recovery-critical config слой** (мегабайты, а не гигабайты):
+
+- root-level `*.xml` (`config.xml`, `credentials.xml`, plugin configs) и key material;
+- `secrets/` (master key — без него `credentials.xml` не расшифровать);
+- `users/`, `nodes/*/config.xml`, `init.groovy.d/`;
+- все `jobs/**/config.xml` на любой глубине вложенности + `nextBuildNumber`;
+- `jenkins-plugins-*.txt` — manifest версий плагинов (бинарники плагинов перекачиваются).
+
+Реализация: `deploy/backup-jenkins-config.sh` → `/var/docker-compose-config/bin/` через deploy sync,
+запуск ежедневно в 03:30 через systemd timer (`deploy/systemd/jenkins-config-backup.{service,timer}`),
+архивы в `/var/backups/jenkins-config/` (`root`, `700/600`), retention 14 копий.
+Одноразовая установка timer — см. раздел Recovery. **Не входит:** build history, workspaces, artifacts,
+а также off-host копия — это отдельная архитектурная задача.
+
+### Privilege model
+
+Controller работает под штатным непривилегированным пользователем `jenkins` (uid 1000) официального
+образа — без `privileged`, без host docker.sock/docker binary, единственный mount `/var/jenkins_home`.
+Миграция с root выполнена одноразовым `chown -R 1000:1000 /var/jenkins_home` при остановленном контроллере.
+
+Deploy выполняется от `qaguru` **без root**: membership в группе `docker` + ownership
+`/var/docker-compose-config` (`qaguru:docker`, `agents.env` — `qaguru:docker 600`). Root нужен только
+для nginx sync — sudoers ограничен ровно одной командой
+(`/etc/sudoers.d/qaguru-jenkins-nginx`, как и исторический `selenoid-jenkins-nginx`).
+`/etc/sudoers.d/qaguru` с `NOPASSWD:ALL` удалён; recovery path — root SSH key
+(`PermitRootLogin without-password`) и тот же ключ у пользователя `selenoid`.
+
 ### Embedded Chrome agents
 
 **Box2, 2026-12-14:** профиль `embedded-chrome` введён в строй. Все три inbound-ноды online,
@@ -62,7 +93,7 @@ Deploy hardening проверен двумя подряд запусками `49
 | `js-node24-chrome-jenkins-agent-1` | `js-node24-chrome` | Playwright-managed Chromium, запечённый в image по pin `1.65.1` |
 
 Только при первичной настройке создайте эти три ноды в Jenkins и добавьте их секреты в
-`/var/docker-compose-config/agents.env` (`selenoid:docker`, `600`). Не добавляйте Chrome-лейблы учебным нодам.
+`/var/docker-compose-config/agents.env` (`qaguru:docker`, `600`). Не добавляйте Chrome-лейблы учебным нодам.
 Сервисы находятся в compose profile `embedded-chrome`: пока secrets не заполнены, обычный deploy
 строит и поднимает только существующий учебный fleet и явно пишет skip вместо запуска сломанных агентов.
 В этом degraded bootstrap режиме deploy также не передаёт `--remove-orphans`, чтобы случайно не удалить
