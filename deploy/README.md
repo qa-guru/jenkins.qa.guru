@@ -68,7 +68,7 @@ Deploy hardening проверен двумя подряд запусками `49
 В этом degraded bootstrap режиме deploy также не передаёт `--remove-orphans`, чтобы случайно не удалить
 уже существующие Chrome-контейнеры на частично восстановленном хосте.
 
-**Security canon (P4 2026-09-05):** `oic-auth` + Role Strategy (`/staff` `/mentors` `/students`). `/signup` 404. Break-glass — `escapeHatch` user `admin`. OIDC username/group **CaseInsensitive** (explicit, matches Keycloak). Project naming — **Role-based** (`forceExistingJobs=false`). Controller pin **`jenkins/jenkins:2.581-jdk21@sha256:1446dbeea31e…`** (host `/var/docker-compose-config/.env`; weekly 2.581 cosmetics 2026-09-10, not security). Re-apply: `python3 deploy/oidc.py verify`. **Do not** run `../dev/scripts/harden-jenkins-security.sh` — it rewinds to HudsonPrivate.
+**Security canon (P4 2026-09-05):** `oic-auth` + Role Strategy (`/staff` `/mentors` `/students`). `/signup` 404. Break-glass — `escapeHatch` user `admin`. OIDC username/group **CaseInsensitive** (explicit, matches Keycloak). Project naming — **Role-based** (`forceExistingJobs=false`). Controller pin **`jenkins/jenkins:2.581-jdk21@sha256:1446dbeea31e…`** (effective host `agents.env`; legacy `.env` держим тем же значением для manual compose, weekly 2.581 cosmetics 2026-09-10, not security). Re-apply: `python3 deploy/oidc.py verify`. **Do not** run `../dev/scripts/harden-jenkins-security.sh` — it rewinds to HudsonPrivate.
 
 **Security canon (2026-08-10, superseded):** matrix `Hudson.Administer` только у `admin`; публичный HTTP только nginx → `127.0.0.1:8082`.
 
