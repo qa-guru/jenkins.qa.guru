@@ -41,9 +41,10 @@ Nginx: `/etc/nginx/sites-available/jenkins` → `127.0.0.1:8082`.
 
 **Box2, 2026-12-14:** профиль `embedded-chrome` введён в строй. Все три inbound-ноды online,
 каждая в режиме `EXCLUSIVE` с одним исполнителем и рабочим каталогом `/home/jenkins/agent`.
-Проверка `test-evolution/run` без `browserFarm`: Java/Selenide `#479`, Python/Selene `#481`
-и JavaScript/Playwright `#482` получили соответствующие Chrome-ноды из таблицы.
-Контрольный Java/Selenide `#480` с `browserFarm=selenoid` прошёл на `java-jdk21-jenkins-agent-5`.
+После штатного GitHub deploy `49374684290` контроллер не пересоздавался, агенты были пересозданы
+и снова подключились. Post-deploy проверка `test-evolution/run` без `browserFarm`: Java/Selenide `#483`,
+Python/Selene `#484` и JavaScript/Playwright `#485` получили соответствующие Chrome-ноды из таблицы.
+Контрольный Java/Selenide `#486` с `browserFarm=selenoid` прошёл на `java-jdk21-jenkins-agent-5`.
 Все четыре прогона завершились `SUCCESS`, в каждом JUnit записал один пройденный тест.
 
 Обычные учебные агенты намеренно остаются browserless: базовые курсы работают через Selenoid.
@@ -92,11 +93,12 @@ sudo chmod 600 /var/docker-compose-config/agents.env
 ## Ручной деплой
 
 ```bash
-# as selenoid
-./deploy/deploy.sh
+# на Box2 от production deploy user (qaguru): sudo нужен из-за selenoid-ownership config dir
+sudo JENKINS_CONFIG_DIR=/var/docker-compose-config ./deploy/deploy.sh
 ```
 
 Обновляет compose и Dockerfiles, `docker compose build`, `up -d`. **`/var/jenkins_home` не удаляется.**
+Перед запуском убедитесь, что Jenkins не выполняет билды и очередь пуста: deploy может пересоздать agent containers.
 
 ---
 
@@ -109,6 +111,10 @@ Workflow [`.github/workflows/deploy.yml`](../.github/workflows/deploy.yml):
 | `workflow_dispatch` | Actions → deploy → Run workflow |
 | `repository_dispatch: deploy-jenkins` | Вызов из внешнего CI |
 
+Перед SSH workflow проверяет публичный Jenkins API: deploy останавливается, если `busyExecutors != 0`,
+очередь не пуста или preflight недоступен. Это fail-closed guard, а не distributed lock — не запускайте
+прогоны вручную в окне deploy.
+
 ### Environment `jenkins-production`
 
 Можно не переиспользовать Selenoid SSH: Jenkins живёт на **другом** хосте (Box2).
@@ -116,13 +122,13 @@ Workflow [`.github/workflows/deploy.yml`](../.github/workflows/deploy.yml):
 | Secret | Fallback | Описание |
 |--------|----------|----------|
 | `JENKINS_DEPLOY_HOST` | — | `89.248.193.83` (Box2; не Selenoid Box1) |
-| `JENKINS_DEPLOY_USER` | `SELENOID_DEPLOY_USER` | `selenoid` |
+| `JENKINS_DEPLOY_USER` | `SELENOID_DEPLOY_USER` | SSH deploy user на Box2 (production: `qaguru` с sudo) |
 | `JENKINS_DEPLOY_KEY` | `SELENOID_DEPLOY_KEY` | SSH private key |
 
 | Variable | Default | Описание |
 |----------|---------|----------|
 | `JENKINS_CONFIG_DIR` | `/var/docker-compose-config` | Каталог compose |
-| `JENKINS_PUBLIC_URL` | `https://jenkins.qa.guru` | Smoke test |
+| `JENKINS_PUBLIC_URL` | `https://jenkins.qa.guru` | Busy-executor guard и smoke test |
 
 Workflow inputs:
 
