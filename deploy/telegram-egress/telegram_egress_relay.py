@@ -24,6 +24,8 @@ TARGET_HOST = os.environ.get("TELEGRAM_TARGET_HOST", "api.telegram.org")
 TARGET_PORT = int(os.environ.get("TELEGRAM_TARGET_PORT", "443"))
 LISTEN_HOST = os.environ.get("TELEGRAM_RELAY_LISTEN_HOST", "0.0.0.0")
 LISTEN_PORT = int(os.environ.get("TELEGRAM_RELAY_LISTEN_PORT", "443"))
+HEALTH_HOST = os.environ.get("TELEGRAM_RELAY_HEALTH_HOST", "127.0.0.1")
+HEALTH_PORT = int(os.environ.get("TELEGRAM_RELAY_HEALTH_PORT", "9443"))
 CONNECT_TIMEOUT = float(os.environ.get("TELEGRAM_RELAY_CONNECT_TIMEOUT", "3"))
 SESSION_TIMEOUT = float(os.environ.get("TELEGRAM_RELAY_SESSION_TIMEOUT", "90"))
 EGRESS_MODE = os.environ.get("TELEGRAM_EGRESS_MODE", "auto").strip().lower()
@@ -194,6 +196,17 @@ async def _close_writer(writer: asyncio.StreamWriter) -> None:
         pass
 
 
+async def _handle_health(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+    try:
+        await asyncio.wait_for(reader.read(4096), timeout=2)
+        writer.write(b"HTTP/1.1 200 OK\r\nContent-Length: 3\r\nConnection: close\r\n\r\nok\n")
+        await writer.drain()
+    except (ConnectionError, asyncio.TimeoutError):
+        pass
+    finally:
+        await _close_writer(writer)
+
+
 async def _handle_client(client_reader: asyncio.StreamReader, client_writer: asyncio.StreamWriter) -> None:
     peer = client_writer.get_extra_info("peername")
     upstream_writer: asyncio.StreamWriter | None = None
@@ -229,6 +242,7 @@ def _drop_privileges() -> None:
 async def _run() -> None:
     _validate_config()
     server = await asyncio.start_server(_handle_client, LISTEN_HOST, LISTEN_PORT)
+    health_server = await asyncio.start_server(_handle_health, HEALTH_HOST, HEALTH_PORT)
     _drop_privileges()
     loop = asyncio.get_running_loop()
     stop = asyncio.Event()
@@ -237,7 +251,7 @@ async def _run() -> None:
 
     mode = EGRESS_MODE
     LOG.info(
-        "telegram egress relay listening on %s:%s target=%s:%s mode=%s direct_edges=%s socks=%s",
+        "telegram egress relay listening on %s:%s target=%s:%s mode=%s direct_edges=%s socks=%s health=%s:%s",
         LISTEN_HOST,
         LISTEN_PORT,
         TARGET_HOST,
@@ -245,17 +259,24 @@ async def _run() -> None:
         mode,
         ",".join(EDGE_IPS) if EDGE_IPS else "disabled",
         "configured" if SOCKS_HOST else "disabled",
+        HEALTH_HOST,
+        HEALTH_PORT,
     )
-    async with server:
+    async with server, health_server:
         serve_task = asyncio.create_task(server.serve_forever())
+        health_task = asyncio.create_task(health_server.serve_forever())
         await stop.wait()
         server.close()
+        health_server.close()
         await server.wait_closed()
-        serve_task.cancel()
-        try:
-            await serve_task
-        except asyncio.CancelledError:
-            pass
+        await health_server.wait_closed()
+        for task in (serve_task, health_task):
+            task.cancel()
+        for task in (serve_task, health_task):
+            try:
+                await task
+            except asyncio.CancelledError:
+                pass
 
 
 if __name__ == "__main__":

@@ -59,7 +59,7 @@ services:
           cpus: "0.1"
           memory: 64M
     healthcheck:
-      test: ["CMD-SHELL", "python3 -c 'import os; os.kill(1, 0)'"]
+      test: ["CMD-SHELL", "wget -q -T 2 -O /dev/null http://127.0.0.1:9443/ || exit 1"]
       interval: 30s
       timeout: 5s
       retries: 3
