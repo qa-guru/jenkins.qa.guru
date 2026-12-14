@@ -118,6 +118,21 @@ assert_jenkins_idle "before up"
 echo "=== up (preserve /var/jenkins_home) ==="
 ${COMPOSE} --env-file "${ENV_FILE}" "${profile_args[@]}" up -d "${remove_orphans_args[@]}"
 
+echo "=== wait for controller health ==="
+controller_state=""
+for _ in $(seq 1 48); do
+  controller_state="$(docker inspect -f '{{.State.Status}}{{if .State.Health}} {{.State.Health.Status}}{{end}}' jenkins 2>/dev/null || true)"
+  if [[ "$controller_state" == "running healthy" ]]; then
+    echo "controller is healthy"
+    break
+  fi
+  sleep 5
+done
+if [[ "$controller_state" != "running healthy" ]]; then
+  echo "Controller did not become healthy within 240s (last state: '${controller_state:-missing}')" >&2
+  exit 1
+fi
+
 echo "=== status ==="
 ${COMPOSE} --env-file "${ENV_FILE}" "${profile_args[@]}" ps
 
