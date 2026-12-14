@@ -41,9 +41,10 @@ Nginx: `/etc/nginx/sites-available/jenkins` → `127.0.0.1:8082`.
 
 **Box2, 2026-12-14:** профиль `embedded-chrome` введён в строй. Все три inbound-ноды online,
 каждая в режиме `EXCLUSIVE` с одним исполнителем и рабочим каталогом `/home/jenkins/agent`.
-Проверка `test-evolution/run` (Java, Gradle, Selenide): без `browserFarm` — `#479` на
-`java-jdk21-chrome-jenkins-agent-1`, с `browserFarm=selenoid` — `#480` на `java-jdk21-jenkins-agent-5`.
-Оба прогона завершились `SUCCESS`, в каждом JUnit записал один пройденный тест.
+Проверка `test-evolution/run` без `browserFarm`: Java/Selenide `#479`, Python/Selene `#481`
+и JavaScript/Playwright `#482` получили соответствующие Chrome-ноды из таблицы.
+Контрольный Java/Selenide `#480` с `browserFarm=selenoid` прошёл на `java-jdk21-jenkins-agent-5`.
+Все четыре прогона завершились `SUCCESS`, в каждом JUnit записал один пройденный тест.
 
 Обычные учебные агенты намеренно остаются browserless: базовые курсы работают через Selenoid.
 Для Test Evolution embedded-прогонов существуют отдельные parallel nodes:
