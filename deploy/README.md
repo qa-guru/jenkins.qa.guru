@@ -39,6 +39,12 @@ Nginx: `/etc/nginx/sites-available/jenkins` → `127.0.0.1:8082`.
 
 ### Embedded Chrome agents
 
+**Box2, 2026-12-14:** профиль `embedded-chrome` введён в строй. Все три inbound-ноды online,
+каждая в режиме `EXCLUSIVE` с одним исполнителем и рабочим каталогом `/home/jenkins/agent`.
+Проверка `test-evolution/run` (Java, Gradle, Selenide): без `browserFarm` — `#479` на
+`java-jdk21-chrome-jenkins-agent-1`, с `browserFarm=selenoid` — `#480` на `java-jdk21-jenkins-agent-5`.
+Оба прогона завершились `SUCCESS`, в каждом JUnit записал один пройденный тест.
+
 Обычные учебные агенты намеренно остаются browserless: базовые курсы работают через Selenoid.
 Для Test Evolution embedded-прогонов существуют отдельные parallel nodes:
 
@@ -48,8 +54,8 @@ Nginx: `/etc/nginx/sites-available/jenkins` → `127.0.0.1:8082`.
 | `python-python314-chrome-jenkins-agent-1` | `python-python314-chrome` | Alpine `chromium` + `chromium-chromedriver` (musl-compatible), тот же wrapper |
 | `js-node24-chrome-jenkins-agent-1` | `js-node24-chrome` | Playwright-managed Chromium, запечённый в image по pin `1.65.1` |
 
-Перед `up -d` эти три node нужно создать в Jenkins вручную/отдельной операцией и взять secrets в
-`/var/docker-compose-config/agents.env`. Не добавлять chrome-labels к существующим учебным nodes.
+Только при первичной настройке создайте эти три ноды в Jenkins и добавьте их секреты в
+`/var/docker-compose-config/agents.env` (`selenoid:docker`, `600`). Не добавляйте Chrome-лейблы учебным нодам.
 Сервисы находятся в compose profile `embedded-chrome`: пока secrets не заполнены, обычный deploy
 строит и поднимает только существующий учебный fleet и явно пишет skip вместо запуска сломанных агентов.
 

@@ -10,8 +10,11 @@ Production-деплой Jenkins на **Selectel Box2** (`89.248.193.83`, `ssh bo
 | Compose | `/var/docker-compose-config/docker-compose.yml` |
 | JENKINS_HOME | `/var/jenkins_home` (не трогаем при деплое) |
 | Agents | 5× java-jdk21 + 5× python-python314 + 5× js-node24 (Docker, **Node 26.7.0** for allure-notifications 6.2.2) |
+| Test Evolution | 3 отдельных [Embedded Chrome agents](deploy/README.md#embedded-chrome-agents) на Box2: Java, Python и JS |
 
 ## Быстрый старт
+
+**Перед деплоем** проверьте, что выбранный ref содержит профиль `embedded-chrome` и workflow доставляет его файлы. Старый `deploy.sh` с `--remove-orphans` может удалить работающие Chrome-агенты.
 
 | Действие | Как |
 |----------|-----|
