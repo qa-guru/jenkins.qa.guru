@@ -1,0 +1,7 @@
+[Unit]
+Description=Backup Jenkins controller configuration
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/var/docker-compose-config/bin/backup-jenkins-config.sh
