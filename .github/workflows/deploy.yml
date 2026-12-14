@@ -34,20 +34,50 @@ jobs:
 
       - name: Resolve script ref and options
         id: meta
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_REF: ${{ inputs.ref }}
+          INPUT_JENKINS_IMAGE: ${{ inputs.jenkins_image }}
+          INPUT_SYNC_NGINX: ${{ inputs.sync_nginx }}
+          PAYLOAD_REF: ${{ github.event.client_payload.ref }}
+          PAYLOAD_JENKINS_IMAGE: ${{ github.event.client_payload.jenkins_image }}
+          PAYLOAD_SYNC_NGINX: ${{ github.event.client_payload.sync_nginx }}
         run: |
-          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-            echo "ref=${{ inputs.ref }}" >> "$GITHUB_OUTPUT"
-            echo "jenkins_image=${{ inputs.jenkins_image }}" >> "$GITHUB_OUTPUT"
-            echo "sync_nginx=${{ inputs.sync_nginx }}" >> "$GITHUB_OUTPUT"
-          elif [[ -n "${{ github.event.client_payload.ref }}" ]]; then
-            echo "ref=${{ github.event.client_payload.ref }}" >> "$GITHUB_OUTPUT"
-            echo "jenkins_image=${{ github.event.client_payload.jenkins_image || '' }}" >> "$GITHUB_OUTPUT"
-            echo "sync_nginx=${{ github.event.client_payload.sync_nginx || 'false' }}" >> "$GITHUB_OUTPUT"
+          set -euo pipefail
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            ref="${INPUT_REF:-main}"
+            jenkins_image="${INPUT_JENKINS_IMAGE:-}"
+            sync_nginx="${INPUT_SYNC_NGINX:-false}"
+          elif [[ -n "${PAYLOAD_REF:-}" ]]; then
+            ref="$PAYLOAD_REF"
+            jenkins_image="${PAYLOAD_JENKINS_IMAGE:-}"
+            sync_nginx="${PAYLOAD_SYNC_NGINX:-false}"
           else
-            echo "ref=main" >> "$GITHUB_OUTPUT"
-            echo "jenkins_image=" >> "$GITHUB_OUTPUT"
-            echo "sync_nginx=false" >> "$GITHUB_OUTPUT"
+            ref="main"
+            jenkins_image=""
+            sync_nginx="false"
           fi
+          if [[ ! "$ref" =~ ^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$ ]]; then
+            echo "Invalid ref characters" >&2
+            exit 1
+          fi
+          case "$ref" in *..*|/*|*/|*//*)
+            echo "Invalid ref path" >&2
+            exit 1
+            ;;
+          esac
+          if [[ -n "$jenkins_image" && ! "$jenkins_image" =~ ^[A-Za-z0-9][A-Za-z0-9._/@:+-]{0,199}$ ]]; then
+            echo "Invalid jenkins_image characters" >&2
+            exit 1
+          fi
+          if [[ "$sync_nginx" != "true" && "$sync_nginx" != "false" ]]; then
+            echo "Invalid sync_nginx boolean" >&2
+            exit 1
+          fi
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "jenkins_image=$jenkins_image" >> "$GITHUB_OUTPUT"
+          echo "sync_nginx=$sync_nginx" >> "$GITHUB_OUTPUT"
 
       - name: Require idle Jenkins executors
         env:
@@ -93,26 +123,29 @@ jobs:
             export JENKINS_PUBLIC_URL="${{ vars.JENKINS_PUBLIC_URL }}"
             STAGING="$HOME/.jenkins-deploy"
             REPO="qa-guru/jenkins.qa.guru"
-            REF="${{ steps.meta.outputs.ref }}"
+            REF="${{ steps.meta.outputs.sha }}"
+            download() {
+              curl -fsSL --max-time 30 --retry 2 --retry-all-errors "$@"
+            }
             mkdir -p "$STAGING/java-jdk21-agent" "$STAGING/java-jdk17-agent" "$STAGING/python-python314-agent" "$STAGING/js-node24-agent" "$STAGING/java-jdk21-chrome-agent" "$STAGING/python-python314-chrome-agent" "$STAGING/js-node24-chrome-agent" "$STAGING/qa-guru"
-            curl -fsSL "https://raw.githubusercontent.com/${REPO}/${REF}/deploy/deploy.sh" -o "$STAGING/deploy.sh"
-            curl -fsSL "https://raw.githubusercontent.com/${REPO}/${REF}/deploy/docker-compose.yml" -o "$STAGING/docker-compose.yml"
+            download "https://raw.githubusercontent.com/${REPO}/${REF}/deploy/deploy.sh" -o "$STAGING/deploy.sh"
+            download "https://raw.githubusercontent.com/${REPO}/${REF}/deploy/docker-compose.yml" -o "$STAGING/docker-compose.yml"
             mkdir -p "$STAGING/telegram-egress"
-            curl -fsSL "https://raw.githubusercontent.com/${REPO}/${REF}/deploy/telegram-egress/Dockerfile" -o "$STAGING/telegram-egress/Dockerfile"
-            curl -fsSL "https://raw.githubusercontent.com/${REPO}/${REF}/deploy/telegram-egress/telegram_egress_relay.py" -o "$STAGING/telegram-egress/telegram_egress_relay.py"
-            curl -fsSL "https://raw.githubusercontent.com/${REPO}/${REF}/deploy/java-jdk21-agent/Dockerfile" -o "$STAGING/java-jdk21-agent/Dockerfile"
-            curl -fsSL "https://raw.githubusercontent.com/${REPO}/${REF}/deploy/java-jdk17-agent/Dockerfile" -o "$STAGING/java-jdk17-agent/Dockerfile"
-            curl -fsSL "https://raw.githubusercontent.com/${REPO}/${REF}/deploy/python-python314-agent/Dockerfile" -o "$STAGING/python-python314-agent/Dockerfile"
-            curl -fsSL "https://raw.githubusercontent.com/${REPO}/${REF}/deploy/js-node24-agent/Dockerfile" -o "$STAGING/js-node24-agent/Dockerfile"
-            curl -fsSL "https://raw.githubusercontent.com/${REPO}/${REF}/deploy/java-jdk21-chrome-agent/Dockerfile" -o "$STAGING/java-jdk21-chrome-agent/Dockerfile"
-            curl -fsSL "https://raw.githubusercontent.com/${REPO}/${REF}/deploy/python-python314-chrome-agent/Dockerfile" -o "$STAGING/python-python314-chrome-agent/Dockerfile"
-            curl -fsSL "https://raw.githubusercontent.com/${REPO}/${REF}/deploy/js-node24-chrome-agent/Dockerfile" -o "$STAGING/js-node24-chrome-agent/Dockerfile"
-            curl -fsSL "https://raw.githubusercontent.com/${REPO}/${REF}/deploy/chromium-wrapper.sh" -o "$STAGING/chromium-wrapper.sh"
+            download "https://raw.githubusercontent.com/${REPO}/${REF}/deploy/telegram-egress/Dockerfile" -o "$STAGING/telegram-egress/Dockerfile"
+            download "https://raw.githubusercontent.com/${REPO}/${REF}/deploy/telegram-egress/telegram_egress_relay.py" -o "$STAGING/telegram-egress/telegram_egress_relay.py"
+            download "https://raw.githubusercontent.com/${REPO}/${REF}/deploy/java-jdk21-agent/Dockerfile" -o "$STAGING/java-jdk21-agent/Dockerfile"
+            download "https://raw.githubusercontent.com/${REPO}/${REF}/deploy/java-jdk17-agent/Dockerfile" -o "$STAGING/java-jdk17-agent/Dockerfile"
+            download "https://raw.githubusercontent.com/${REPO}/${REF}/deploy/python-python314-agent/Dockerfile" -o "$STAGING/python-python314-agent/Dockerfile"
+            download "https://raw.githubusercontent.com/${REPO}/${REF}/deploy/js-node24-agent/Dockerfile" -o "$STAGING/js-node24-agent/Dockerfile"
+            download "https://raw.githubusercontent.com/${REPO}/${REF}/deploy/java-jdk21-chrome-agent/Dockerfile" -o "$STAGING/java-jdk21-chrome-agent/Dockerfile"
+            download "https://raw.githubusercontent.com/${REPO}/${REF}/deploy/python-python314-chrome-agent/Dockerfile" -o "$STAGING/python-python314-chrome-agent/Dockerfile"
+            download "https://raw.githubusercontent.com/${REPO}/${REF}/deploy/js-node24-chrome-agent/Dockerfile" -o "$STAGING/js-node24-chrome-agent/Dockerfile"
+            download "https://raw.githubusercontent.com/${REPO}/${REF}/deploy/chromium-wrapper.sh" -o "$STAGING/chromium-wrapper.sh"
             for f in send-allure-telegram.sh render-allure-notifications-config.sh allure3.json.tmpl allure2.json.tmpl allure-notifications.version allure-notifications-jar-a2.version; do
-              curl -fsSL "https://raw.githubusercontent.com/${REPO}/${REF}/deploy/qa-guru/${f}" -o "$STAGING/qa-guru/${f}"
+              download "https://raw.githubusercontent.com/${REPO}/${REF}/deploy/qa-guru/${f}" -o "$STAGING/qa-guru/${f}"
             done
-            curl -fsSL "https://raw.githubusercontent.com/${REPO}/${REF}/deploy/sync-nginx.sh" -o "$STAGING/sync-nginx.sh"
-            curl -fsSL "https://raw.githubusercontent.com/${REPO}/${REF}/deploy/nginx-jenkins.conf" -o "$STAGING/nginx-jenkins.conf"
+            download "https://raw.githubusercontent.com/${REPO}/${REF}/deploy/sync-nginx.sh" -o "$STAGING/sync-nginx.sh"
+            download "https://raw.githubusercontent.com/${REPO}/${REF}/deploy/nginx-jenkins.conf" -o "$STAGING/nginx-jenkins.conf"
             chmod +x "$STAGING/deploy.sh" "$STAGING/sync-nginx.sh"
             if [[ -n "${{ steps.meta.outputs.jenkins_image }}" ]]; then
               if sudo grep -q '^JENKINS_IMAGE=' "$JENKINS_CONFIG_DIR/agents.env"; then

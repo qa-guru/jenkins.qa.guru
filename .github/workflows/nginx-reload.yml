@@ -16,19 +16,38 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref }}
+
+      - name: Resolve script ref
+        id: meta
+        env:
+          INPUT_REF: ${{ inputs.ref }}
+        run: |
+          set -euo pipefail
+          ref="${INPUT_REF:-main}"
+          if [[ ! "$ref" =~ ^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$ ]]; then
+            echo "Invalid ref characters" >&2
+            exit 1
+          fi
+          case "$ref" in *..*|/*|*/|*//*)
+            echo "Invalid ref path" >&2
+            exit 1
+            ;;
+          esac
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
       - uses: appleboy/ssh-action@v1.2.5
         with:
           host: ${{ secrets.JENKINS_DEPLOY_HOST || secrets.SELENOID_DEPLOY_HOST }}
           username: ${{ secrets.JENKINS_DEPLOY_USER || secrets.SELENOID_DEPLOY_USER }}
           key: ${{ secrets.JENKINS_DEPLOY_KEY || secrets.SELENOID_DEPLOY_KEY }}
           script: |
-            set -euxo pipefail
+            set -euo pipefail
             REPO="qa-guru/jenkins.qa.guru"
-            REF="${{ inputs.ref }}"
-            CONFIG="${{ vars.JENKINS_CONFIG_DIR }}"
-            CONFIG="${CONFIG:-/var/docker-compose-config}"
-            curl -fsSL "https://raw.githubusercontent.com/${REPO}/${REF}/deploy/nginx-jenkins.conf" -o /tmp/nginx-jenkins.conf
-            curl -fsSL "https://raw.githubusercontent.com/${REPO}/${REF}/deploy/sync-nginx.sh" -o /tmp/sync-jenkins-nginx.sh
+            REF="${{ steps.meta.outputs.sha }}"
+            download() {
+              curl -fsSL --max-time 30 --retry 2 --retry-all-errors "$@"
+            }
+            download "https://raw.githubusercontent.com/${REPO}/${REF}/deploy/nginx-jenkins.conf" -o /tmp/nginx-jenkins.conf
+            download "https://raw.githubusercontent.com/${REPO}/${REF}/deploy/sync-nginx.sh" -o /tmp/sync-jenkins-nginx.sh
             chmod +x /tmp/sync-jenkins-nginx.sh
-            cp /tmp/sync-jenkins-nginx.sh "${CONFIG}/bin/sync-nginx.sh"
-            sudo NGINX_CONF_SRC=/tmp/nginx-jenkins.conf "${CONFIG}/bin/sync-nginx.sh"
+            sudo NGINX_CONF_SRC=/tmp/nginx-jenkins.conf /tmp/sync-jenkins-nginx.sh
