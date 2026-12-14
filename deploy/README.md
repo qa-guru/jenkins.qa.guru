@@ -113,6 +113,8 @@ Base images в Dockerfiles и controller default пинятся по immutable d
 
 Controller не должен иметь host-root access: `privileged` и mounts `/var/run/docker.sock`/`/usr/local/bin/docker` удалены. Built-In Node держит `0 executors`, docker-plugin отсутствует, поэтому jobs и Jenkins core не используют Docker API на controller.
 
+Все compose-сервисы Jenkins используют bounded `json-file` logs (`max-size=10m`, `max-file=3`). Глобальный Docker daemon на Box2 rotation не настраивает, поэтому контракт задан per-service и применяется при recreate. Не-Jenkins контейнеры на хосте этим изменением не затрагиваются.
+
 ---
 
 ## GitHub Actions

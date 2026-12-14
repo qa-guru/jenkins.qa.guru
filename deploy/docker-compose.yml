@@ -2,6 +2,12 @@ networks:
   my-network:
     driver: bridge
 
+x-service-logging: &service-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   jenkins:
     container_name: jenkins
@@ -18,6 +24,7 @@ services:
     volumes:
       - /var/jenkins_home:/var/jenkins_home
     restart: unless-stopped
+    logging: *service-logging
     deploy:
       resources:
         limits:
@@ -37,6 +44,7 @@ services:
       dockerfile: telegram-egress/Dockerfile
     init: true
     restart: unless-stopped
+    logging: *service-logging
     networks:
       my-network:
         aliases:
@@ -76,6 +84,7 @@ services:
       -name java-jdk21-jenkins-agent-1
       -workDir /home/jenkins/agent
     restart: unless-stopped
+    logging: *service-logging
     networks:
       - my-network
     extra_hosts:
@@ -100,6 +109,7 @@ services:
       -name java-jdk21-jenkins-agent-2
       -workDir /home/jenkins/agent
     restart: unless-stopped
+    logging: *service-logging
     networks:
       - my-network
     extra_hosts:
@@ -124,6 +134,7 @@ services:
       -name java-jdk21-jenkins-agent-3
       -workDir /home/jenkins/agent
     restart: unless-stopped
+    logging: *service-logging
     networks:
       - my-network
     extra_hosts:
@@ -148,6 +159,7 @@ services:
       -name java-jdk21-jenkins-agent-4
       -workDir /home/jenkins/agent
     restart: unless-stopped
+    logging: *service-logging
     networks:
       - my-network
     extra_hosts:
@@ -172,6 +184,7 @@ services:
       -name java-jdk21-jenkins-agent-5
       -workDir /home/jenkins/agent
     restart: unless-stopped
+    logging: *service-logging
     networks:
       - my-network
     extra_hosts:
@@ -195,6 +208,7 @@ services:
       -name python-python314-jenkins-agent-1
       -workDir /home/jenkins/agent
     restart: unless-stopped
+    logging: *service-logging
     networks:
       - my-network
     extra_hosts:
@@ -218,6 +232,7 @@ services:
       -name python-python314-jenkins-agent-2
       -workDir /home/jenkins/agent
     restart: unless-stopped
+    logging: *service-logging
     networks:
       - my-network
     extra_hosts:
@@ -241,6 +256,7 @@ services:
       -name python-python314-jenkins-agent-3
       -workDir /home/jenkins/agent
     restart: unless-stopped
+    logging: *service-logging
     networks:
       - my-network
     extra_hosts:
@@ -264,6 +280,7 @@ services:
       -name python-python314-jenkins-agent-4
       -workDir /home/jenkins/agent
     restart: unless-stopped
+    logging: *service-logging
     networks:
       - my-network
     extra_hosts:
@@ -287,6 +304,7 @@ services:
       -name python-python314-jenkins-agent-5
       -workDir /home/jenkins/agent
     restart: unless-stopped
+    logging: *service-logging
     networks:
       - my-network
     extra_hosts:
@@ -311,6 +329,7 @@ services:
       -name js-node24-jenkins-agent-1
       -workDir /home/jenkins/agent
     restart: unless-stopped
+    logging: *service-logging
     networks:
       - my-network
     extra_hosts:
@@ -335,6 +354,7 @@ services:
       -name js-node24-jenkins-agent-2
       -workDir /home/jenkins/agent
     restart: unless-stopped
+    logging: *service-logging
     networks:
       - my-network
     extra_hosts:
@@ -359,6 +379,7 @@ services:
       -name js-node24-jenkins-agent-3
       -workDir /home/jenkins/agent
     restart: unless-stopped
+    logging: *service-logging
     networks:
       - my-network
     extra_hosts:
@@ -383,6 +404,7 @@ services:
       -name js-node24-jenkins-agent-4
       -workDir /home/jenkins/agent
     restart: unless-stopped
+    logging: *service-logging
     networks:
       - my-network
     extra_hosts:
@@ -407,6 +429,7 @@ services:
       -name js-node24-jenkins-agent-5
       -workDir /home/jenkins/agent
     restart: unless-stopped
+    logging: *service-logging
     networks:
       - my-network
     extra_hosts:
@@ -432,6 +455,7 @@ services:
       -name java-jdk21-chrome-jenkins-agent-1
       -workDir /home/jenkins/agent
     restart: unless-stopped
+    logging: *service-logging
     networks:
       - my-network
     extra_hosts:
@@ -456,6 +480,7 @@ services:
       -name python-python314-chrome-jenkins-agent-1
       -workDir /home/jenkins/agent
     restart: unless-stopped
+    logging: *service-logging
     networks:
       - my-network
     extra_hosts:
@@ -481,6 +506,7 @@ services:
       -name js-node24-chrome-jenkins-agent-1
       -workDir /home/jenkins/agent
     restart: unless-stopped
+    logging: *service-logging
     networks:
       - my-network
     extra_hosts:
