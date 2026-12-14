@@ -55,12 +55,11 @@ assert_jenkins_idle() {
 assert_jenkins_idle "before sync"
 
 echo "=== sync compose + agent Dockerfiles → ${CONFIG_DIR} ==="
-install -d "${CONFIG_DIR}/java-jdk21-agent" "${CONFIG_DIR}/java-jdk17-agent" "${CONFIG_DIR}/python-python314-agent" "${CONFIG_DIR}/js-node24-agent" "${CONFIG_DIR}/java-jdk21-chrome-agent" "${CONFIG_DIR}/python-python314-chrome-agent" "${CONFIG_DIR}/js-node24-chrome-agent" "${CONFIG_DIR}/telegram-egress" "${CONFIG_DIR}/bin"
+install -d "${CONFIG_DIR}/java-jdk21-agent" "${CONFIG_DIR}/python-python314-agent" "${CONFIG_DIR}/js-node24-agent" "${CONFIG_DIR}/java-jdk21-chrome-agent" "${CONFIG_DIR}/python-python314-chrome-agent" "${CONFIG_DIR}/js-node24-chrome-agent" "${CONFIG_DIR}/telegram-egress" "${CONFIG_DIR}/bin"
 install -m 644 "${SCRIPT_DIR}/docker-compose.yml" "${CONFIG_DIR}/docker-compose.yml"
 install -m 644 "${SCRIPT_DIR}/telegram-egress/Dockerfile" "${CONFIG_DIR}/telegram-egress/Dockerfile"
 install -m 755 "${SCRIPT_DIR}/telegram-egress/telegram_egress_relay.py" "${CONFIG_DIR}/telegram-egress/telegram_egress_relay.py"
 install -m 644 "${SCRIPT_DIR}/java-jdk21-agent/Dockerfile" "${CONFIG_DIR}/java-jdk21-agent/Dockerfile"
-install -m 644 "${SCRIPT_DIR}/java-jdk17-agent/Dockerfile" "${CONFIG_DIR}/java-jdk17-agent/Dockerfile"
 install -m 644 "${SCRIPT_DIR}/python-python314-agent/Dockerfile" "${CONFIG_DIR}/python-python314-agent/Dockerfile"
 install -m 644 "${SCRIPT_DIR}/js-node24-agent/Dockerfile" "${CONFIG_DIR}/js-node24-agent/Dockerfile"
 install -m 644 "${SCRIPT_DIR}/java-jdk21-chrome-agent/Dockerfile" "${CONFIG_DIR}/java-jdk21-chrome-agent/Dockerfile"

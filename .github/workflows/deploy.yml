@@ -141,14 +141,13 @@ jobs:
             download() {
               curl -fsSL --max-time 30 --retry 2 --retry-all-errors "$@"
             }
-            mkdir -p "$STAGING/java-jdk21-agent" "$STAGING/java-jdk17-agent" "$STAGING/python-python314-agent" "$STAGING/js-node24-agent" "$STAGING/java-jdk21-chrome-agent" "$STAGING/python-python314-chrome-agent" "$STAGING/js-node24-chrome-agent" "$STAGING/qa-guru"
+            mkdir -p "$STAGING/java-jdk21-agent" "$STAGING/python-python314-agent" "$STAGING/js-node24-agent" "$STAGING/java-jdk21-chrome-agent" "$STAGING/python-python314-chrome-agent" "$STAGING/js-node24-chrome-agent" "$STAGING/qa-guru"
             download "https://raw.githubusercontent.com/${REPO}/${REF}/deploy/deploy.sh" -o "$STAGING/deploy.sh"
             download "https://raw.githubusercontent.com/${REPO}/${REF}/deploy/docker-compose.yml" -o "$STAGING/docker-compose.yml"
             mkdir -p "$STAGING/telegram-egress"
             download "https://raw.githubusercontent.com/${REPO}/${REF}/deploy/telegram-egress/Dockerfile" -o "$STAGING/telegram-egress/Dockerfile"
             download "https://raw.githubusercontent.com/${REPO}/${REF}/deploy/telegram-egress/telegram_egress_relay.py" -o "$STAGING/telegram-egress/telegram_egress_relay.py"
             download "https://raw.githubusercontent.com/${REPO}/${REF}/deploy/java-jdk21-agent/Dockerfile" -o "$STAGING/java-jdk21-agent/Dockerfile"
-            download "https://raw.githubusercontent.com/${REPO}/${REF}/deploy/java-jdk17-agent/Dockerfile" -o "$STAGING/java-jdk17-agent/Dockerfile"
             download "https://raw.githubusercontent.com/${REPO}/${REF}/deploy/python-python314-agent/Dockerfile" -o "$STAGING/python-python314-agent/Dockerfile"
             download "https://raw.githubusercontent.com/${REPO}/${REF}/deploy/js-node24-agent/Dockerfile" -o "$STAGING/js-node24-agent/Dockerfile"
             download "https://raw.githubusercontent.com/${REPO}/${REF}/deploy/java-jdk21-chrome-agent/Dockerfile" -o "$STAGING/java-jdk21-chrome-agent/Dockerfile"
