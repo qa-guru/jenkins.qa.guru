@@ -5,3 +5,4 @@ After=docker.service
 [Service]
 Type=oneshot
 ExecStart=/var/docker-compose-config/bin/backup-jenkins-config.sh
+ExecStartPost=/var/docker-compose-config/bin/sync-jenkins-backup-offhost.sh

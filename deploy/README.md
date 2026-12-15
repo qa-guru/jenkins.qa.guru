@@ -52,8 +52,13 @@ Nginx: `/etc/nginx/sites-available/jenkins` → `127.0.0.1:8082`.
 Реализация: `deploy/backup-jenkins-config.sh` → `/var/docker-compose-config/bin/` через deploy sync,
 запуск ежедневно в 03:30 через systemd timer (`deploy/systemd/jenkins-config-backup.{service,timer}`),
 архивы в `/var/backups/jenkins-config/` (`root`, `700/600`), retention 14 копий.
-Одноразовая установка timer — см. раздел Recovery. **Не входит:** build history, workspaces, artifacts,
-а также off-host копия — это отдельная архитектурная задача.
+Одноразовая установка timer — см. раздел Recovery. **Не входит:** build history, workspaces, artifacts.
+
+Off-host копия: `deploy/sync-jenkins-backup-offhost.sh` зеркалит архивы на box3-zoo
+(`qaguru@212.92.101.15:~/backups/jenkins-offhost/`) через выделенный root-ключ
+`/root/.ssh/jenkins_backup_offhost_ed25519`; запускается автоматически как `ExecStartPost`
+того же сервиса, ротация наследуется от зеркала (`rsync --delete`). Падение sync не роняет
+локальный backup — ошибка видна в journal. Провижининг ключа — комментарий в шапке скрипта.
 
 ### Privilege model
 
