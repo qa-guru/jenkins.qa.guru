@@ -5,5 +5,5 @@ FROM js-node24-jenkins-agent-ext
 
 USER root
 
-ARG PLAYWRIGHT_VER=1.65.1
+ARG PLAYWRIGHT_VER=1.66.0
 RUN npm install -g "@playwright/test@${PLAYWRIGHT_VER}"     && npx playwright install --with-deps chromium     && npm cache clean --force     && rm -rf /root/.npm
